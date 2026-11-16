@@ -1,0 +1,15 @@
+// Example only. If using Drizzle, adapt the schema path to your project.
+// Install drizzle-orm, drizzle-kit and pg separately.
+
+import { defineConfig } from "drizzle-kit";
+
+export default defineConfig({
+  schema: "./src/db/schema.ts",
+  out: "./drizzle/migrations",
+  dialect: "postgresql",
+  dbCredentials: {
+    url: process.env.DATABASE_URL!,
+  },
+  strict: true,
+  verbose: true,
+});
