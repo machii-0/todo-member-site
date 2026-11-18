@@ -1,168 +1,176 @@
-# Next.js 開発環境（Docker + PostgreSQL + Redis）
+# TODO Member Site
 
-このフォルダには、Next.js アプリケーションを Docker 上で開発するための定義ファイルをまとめています。
+Docker・Next.js・TypeScriptを使用した、会員ごとにTODOリストを管理できるWebアプリケーションです。
 
-## 1. 使用する技術
+## 概要
+
+本アプリケーションは、ユーザーが会員登録・ログインを行い、自分専用のTODOリストを作成・管理できるシステムです。
+
+TODOの登録・編集・削除や完了状態の管理を行えることを目指しています。
+
+## 使用技術
 
 | 技術 | 用途 |
 |---|---|
-| Docker / Docker Compose | 開発環境をコンテナで構築・管理 |
-| React | 画面（UI）の作成 |
-| Next.js | React をベースにした Web アプリケーションフレームワーク |
-| TypeScript | JavaScript に型情報を追加 |
-| Tailwind CSS | CSS を効率よく記述 |
+| Next.js | Webアプリケーション |
+| React | UI構築 |
+| TypeScript | 型安全な開発 |
+| Tailwind CSS | CSS・デザイン |
+| Docker | 開発環境の構築 |
 | PostgreSQL | データベース |
-| Prisma または Drizzle | アプリケーションとデータベースを接続する ORM |
-| Redis | キャッシュや一時データの保存 |
+| Drizzle ORM | データベース操作 |
+| Redis | キャッシュ・データ管理 |
 
-## 2. ファイル構成
+## 開発環境
+
+- Node.js
+- npm
+- Docker
+- Docker Compose
+- Git
+
+## ディレクトリ構成
 
 ```text
-プロジェクト/
-├── Dockerfile
-├── docker-compose.yml
-├── .dockerignore
-├── .env
+todo-member-site/
+├── drizzle/                  # Drizzleのマイグレーションファイル
+├── public/                   # 静的ファイル
+├── src/
+│   ├── app/                  # Next.jsのページ・API
+│   │   └── api/              # APIルート
+│   └── lib/
+│       ├── db/               # PostgreSQL・Drizzle関連
+│       │   ├── index.ts
+│       │   └── schema.ts
+│       └── redis.ts          # Redis接続処理
+├── .env                      # 環境変数（Git管理対象外）
+├── .env.example              # 環境変数のサンプル
+├── docker-compose.yml        # Docker構成
+├── Dockerfile                # アプリケーションの構築設定
+├── drizzle.config.ts         # Drizzle設定
 ├── package.json
-├── prisma/
-│   └── schema.prisma
-└── drizzle/
-    └── drizzle.config.ts
+└── README.md
 ```
 
-この ZIP に含まれる `schema.prisma.example` と `drizzle.config.ts.example` はサンプルです。利用する ORM に合わせて、必要なファイルをコピー・編集してください。
+## 環境構築
 
-## 3. 導入手順
+### 1. リポジトリをクローン
 
-### 手順 1：ファイルを配置する
-
-ZIP を展開し、`Dockerfile`、`docker-compose.yml`、`.dockerignore` などを、Next.js プロジェクトのルートフォルダ（`package.json` がある場所）に配置します。
-
-### 手順 2：環境変数ファイルを作成する
-
-`.env.example` をコピーして `.env` という名前に変更します。
-
-`.env` の接続先は、実行する場所によって異なります。
-
-- Docker コンテナ内から接続する場合：ホスト名に `db` と `redis` を指定します。
-- PC のターミナルなど、Docker の外から接続する場合：`localhost` を指定します。
-
-`.env` にはパスワードなどの情報が含まれるため、Git などに登録しないでください。
-
-### 手順 3：package.json を確認する
-
-`package.json` に、Next.js の開発サーバーを起動する `dev` スクリプトがあることを確認します。
-
-```json
-{
-  "scripts": {
-    "dev": "next dev"
-  }
-}
+```bash
+git clone https://github.com/machii-0/todo-member-site.git
 ```
 
-既に `scripts` がある場合は、すべて置き換えず、必要な項目だけを追加・確認してください。
+### 2. プロジェクトへ移動
 
-### 手順 4：Docker を起動する
+```bash
+cd todo-member-site
+```
 
-プロジェクトのルートフォルダで、次のコマンドを実行します。
+### 3. 環境変数を設定
+
+`.env.example` を参考に `.env` を作成します。
+
+```env
+POSTGRES_USER=app
+POSTGRES_PASSWORD=app_password
+POSTGRES_DB=app_db
+```
+
+※ 実際の環境変数は `docker-compose.yml` の設定に合わせてください。`.env` はGitにコミットしないでください。
+
+### 4. Dockerコンテナを起動
 
 ```bash
 docker compose up -d --build
 ```
 
-起動状態を確認します。
+### 5. コンテナの起動状態を確認
 
 ```bash
 docker compose ps
 ```
 
-ログを確認する場合：
+### 6. データベースのマイグレーション
 
 ```bash
-docker compose logs -f
+docker compose exec app npm run db:generate
+docker compose exec app npm run db:migrate
 ```
 
-### 手順 5：ブラウザで確認する
-
-Next.js の開発サーバーにアクセスします。
-
-[http://localhost:3000](http://localhost:3000)
-
-## 4. データベース接続情報
-
-Docker Compose 内のサービス名を使って接続します。
-
-| 接続先 | コンテナ内からの接続先 | PC からの接続先 |
-|---|---|---|
-| PostgreSQL | `db:5432` | `localhost:5432` |
-| Redis | `redis:6379` | `localhost:6379` |
-
-アプリケーションのコンテナから PostgreSQL に接続する URL の例：
+### 7. ブラウザでアクセス
 
 ```text
-postgresql://postgres:password@db:5432/app_db
+http://localhost:3000
 ```
 
-実際のユーザー名、パスワード、データベース名は `.env` の設定に合わせてください。
+## 主なコマンド
 
-## 5. Prisma と Drizzle について
+### Docker
 
-Prisma と Drizzle は、どちらも TypeScript アプリケーションからデータベースを扱うための ORM です。
+| コマンド | 説明 |
+|---|---|
+| `docker compose up -d` | コンテナを起動 |
+| `docker compose down` | コンテナを停止 |
+| `docker compose ps` | コンテナの状態を確認 |
+| `docker compose logs app` | アプリケーションのログを確認 |
+| `docker compose logs -f app` | ログをリアルタイムで確認 |
 
-- **Prisma**：スキーマを定義し、型安全なクライアントを生成して利用します。
-- **Drizzle**：TypeScript でスキーマやクエリを記述し、SQL に近い形で扱えます。
+### Drizzle ORM
 
-通常は、まずどちらか一方を選んで導入します。両方を同時に導入する必要はありません。
+| コマンド | 説明 |
+|---|---|
+| `docker compose exec app npm run db:generate` | スキーマからマイグレーションファイルを生成 |
+| `docker compose exec app npm run db:migrate` | マイグレーションを実行 |
+| `docker compose exec app npm run db:studio` | Drizzle Studioを起動 |
 
-この ZIP の設定ファイルはサンプルです。Prisma はインストールするバージョンによって設定方法が異なる場合があるため、実際に使用するバージョンの公式ドキュメントに合わせて設定してください。
+## データベース設計
 
-## 6. Docker の停止・再起動
+現在、以下のテーブルを定義しています。
 
-コンテナを停止する場合：
+### users（ユーザー）
 
-```bash
-docker compose down
-```
+| カラム | 内容 |
+|---|---|
+| id | ユーザーID |
+| name | ユーザー名 |
+| email | メールアドレス |
+| password_hash | パスワードハッシュ |
+| created_at | 登録日時 |
 
-再起動する場合：
+### todos（TODO）
 
-```bash
-docker compose up -d
-```
+| カラム | 内容 |
+|---|---|
+| id | TODO ID |
+| user_id | ユーザーID |
+| title | TODOのタイトル |
+| completed | 完了状態 |
+| created_at | 登録日時 |
 
-データベースや Redis の保存データも含めて削除する場合：
+`todos.user_id` は `users.id` を参照する外部キーです。
 
-```bash
-docker compose down -v
-```
+ユーザーが削除された場合、そのユーザーに紐づくTODOも削除される設定です。
 
-**注意：** `docker compose down -v` を実行すると、PostgreSQL と Redis のボリュームに保存されたデータも削除されます。必要なデータがある場合は実行しないでください。
+## 開発予定の機能
 
-## 7. よく使う確認コマンド
+- [ ] ユーザー新規登録
+- [ ] ログイン・ログアウト
+- [ ] ユーザー認証
+- [ ] TODO一覧表示
+- [ ] TODO新規登録
+- [ ] TODO編集
+- [ ] TODO削除
+- [ ] TODO完了・未完了の切り替え
+- [ ] ユーザーごとのTODO管理
+- [ ] 入力値のバリデーション
 
-```bash
-# コンテナの状態を確認
-docker compose ps
+## 注意事項
 
-# ログを確認
-docker compose logs -f
+- データベースの接続情報は環境変数で管理します。
+- パスワードはハッシュ化して保存します。
+- ユーザーごとのデータを取得する際は、サーバー側で認証済みユーザーを確認します。
+- `.env` やパスワードなどの機密情報をGitHubに公開しないようにしてください。
 
-# app コンテナの中に入る
-docker compose exec app sh
+## ライセンス
 
-# PostgreSQL コンテナの中に入る
-docker compose exec db sh
-
-# Redis の疎通を確認
-docker compose exec redis redis-cli ping
-```
-
-Redis の疎通確認で `PONG` と表示されれば、Redis が応答しています。
-
-## 8. 注意事項
-
-- この構成はローカル開発用のひな形です。本番環境で利用する場合は、セキュリティ、認証情報、ネットワーク、バックアップ、ログ、デプロイ方法などを別途設計してください。
-- `.env` は Git にコミットしないでください。
-- `node_modules` や `.next` はコンテナ側のボリュームで管理する構成です。
-- Next.js のバージョンや利用する ORM によって、必要な設定やコマンドが変わることがあります。
+現在、ライセンスは未設定です。
