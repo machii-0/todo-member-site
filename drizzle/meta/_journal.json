@@ -8,6 +8,13 @@
       "when": 1794976568434,
       "tag": "0000_mixed_wallow",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796013130620,
+      "tag": "0001_cheerful_malice",
+      "breakpoints": true
     }
   ]
 }
