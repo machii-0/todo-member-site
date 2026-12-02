@@ -179,6 +179,51 @@ export default function TodoBoard() {
     }));
   }
 
+
+  // TODOリストを削除
+  async function handleDeleteList(id: number) {
+    const targetList = lists.find((list) => list.id === id);
+
+    if (!targetList) return;
+
+    const confirmed = window.confirm(
+      `「${targetList.name}」を削除しますか？\nリスト内のTODOもすべて削除されます。`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(`/api/todo-lists/${id}`, {
+        method: "DELETE",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message ?? "リスト削除に失敗しました");
+      }
+
+      // 画面上のリストを削除
+      setLists((prev) =>
+        prev.filter((list) => list.id !== id)
+      );
+
+      // リストに紐づくTODOも画面から削除
+      setTodosByList((prev) => {
+        const updated = { ...prev };
+        delete updated[id];
+        return updated;
+      });
+
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "リスト削除に失敗しました"
+      );
+    }
+  }
+
   if (loading) {
     return (
       <div className="p-8 text-center text-gray-500">
@@ -242,6 +287,7 @@ export default function TodoBoard() {
                 onAddTodo={handleAddTodo}
                 onUpdateTodo={handleUpdateTodo}
                 onDeleteTodo={handleDeleteTodo}
+                onDeleteList={handleDeleteList}
               />
             ))}
           </div>

@@ -14,6 +14,7 @@ type Props = {
     data: { title?: string; completed?: boolean }
   ) => Promise<void>;
   onDeleteTodo: (id: number) => Promise<void>;
+  onDeleteList: (id: number) => Promise<void>;
 };
 
 export default function TodoColumn({
@@ -22,6 +23,7 @@ export default function TodoColumn({
   onAddTodo,
   onUpdateTodo,
   onDeleteTodo,
+  onDeleteList,
 }: Props) {
   const completedCount = todos.filter(
     (todo) => todo.completed
@@ -30,9 +32,19 @@ export default function TodoColumn({
   return (
     <section className="flex w-80 shrink-0 flex-col rounded-xl bg-gray-100 p-4">
       <div className="mb-4">
-        <h2 className="text-lg font-bold text-gray-800">
-          {list.name}
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="min-w-0 break-words text-lg font-bold text-gray-800">
+            {list.name}
+          </h2>
+
+          <button
+            type="button"
+            onClick={() => onDeleteList(list.id)}
+            className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100"
+          >
+            削除
+          </button>
+        </div>
 
         <p className="mt-1 text-xs text-gray-500">
           {completedCount} / {todos.length} 件完了
