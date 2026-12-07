@@ -1,0 +1,1 @@
+ALTER TABLE "todos" ADD COLUMN "show_time" boolean DEFAULT false NOT NULL;

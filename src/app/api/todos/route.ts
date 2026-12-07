@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { todos, todoLists } from "@/lib/db/schema";
-import { and, eq, desc } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 
 // TODO一覧を取得
 export async function GET(request: Request) {
@@ -49,7 +49,15 @@ export async function GET(request: Request) {
           eq(todos.listId, listId),
         ),
       )
-      .orderBy(desc(todos.createdAt));
+      .orderBy(
+        sql`CASE
+          WHEN ${todos.priority} = 'high' THEN 1
+          WHEN ${todos.priority} = 'medium' THEN 2
+          WHEN ${todos.priority} = 'low' THEN 3
+          ELSE 4
+        END`,
+        desc(todos.createdAt)
+      );
 
     return NextResponse.json({
       success: true,
@@ -69,73 +77,93 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const userId = 1;
+
     const body = await request.json();
 
-    // タイトルの入力チェック
-    if (
-      typeof body.title !== "string" ||
-      body.title.trim().length === 0 ||
-      body.title.trim().length > 255
-    ) {
-      return NextResponse.json(
-        { success: false, message: "TODOのタイトルが不正です" },
-        { status: 400 },
+    const title =
+      typeof body.title === "string" ? body.title.trim() : "";
+
+    const listId = Number(body.listId);
+    const dueDate =
+      typeof body.dueDate === "string" && body.dueDate !== ""
+        ? body.dueDate
+        : null;
+    const showTime =
+      typeof body.showTime === "boolean" ? body.showTime : false;
+
+    const priority = body.priority ?? "medium";
+
+    if (!title) {
+      return Response.json(
+        { success: false, message: "タイトルを入力してください" },
+        { status: 400 }
       );
     }
 
-    // listIdの入力チェック
-    if (
-      !Number.isInteger(body.listId) ||
-      body.listId <= 0
-    ) {
-      return NextResponse.json(
+    if (!Number.isInteger(listId) || listId <= 0) {
+      return Response.json(
         { success: false, message: "リストIDが不正です" },
-        { status: 400 },
+        { status: 400 }
       );
     }
 
-    // 指定されたリストがユーザーのものか確認
+    if (!["high", "medium", "low"].includes(priority)) {
+      return Response.json(
+        { success: false, message: "優先度が不正です" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      dueDate !== null &&
+      (
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dueDate) ||
+        Number.isNaN(Date.parse(dueDate))
+      )
+    ) {
+      return Response.json(
+        { success: false, message: "期限の日時形式が不正です" },
+        { status: 400 }
+      );
+    }
+
     const [list] = await db
       .select()
       .from(todoLists)
       .where(
         and(
-          eq(todoLists.id, body.listId),
-          eq(todoLists.userId, userId),
-        ),
+          eq(todoLists.id, listId),
+          eq(todoLists.userId, userId)
+        )
       );
 
     if (!list) {
-      return NextResponse.json(
-        { success: false, message: "TODOリストが見つかりません" },
-        { status: 404 },
+      return Response.json(
+        { success: false, message: "リストが見つかりません" },
+        { status: 404 }
       );
     }
 
-    // TODOを登録
-    const result = await db
+    const [todo] = await db
       .insert(todos)
       .values({
         userId,
-        listId: body.listId,
-        title: body.title.trim(),
+        listId,
+        title,
         completed: false,
+        dueDate,
+        showTime,
+        priority,
       })
       .returning();
 
-    return NextResponse.json(
-      {
-        success: true,
-        todo: result[0],
-      },
-      { status: 201 },
-    );
+    return Response.json({ success: true, todo });
   } catch (error) {
-    console.error("TODO登録エラー:", error);
+    console.error("TODO追加エラー:", error);
 
-    return NextResponse.json(
-      { success: false, message: "TODOの登録に失敗しました" },
-      { status: 500 },
+    return Response.json(
+      { success: false, message: "TODOの追加に失敗しました" },
+      { status: 500 }
     );
   }
 }

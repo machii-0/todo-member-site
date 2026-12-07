@@ -6,6 +6,8 @@ import type { FormEvent } from "react";
 import type { Todo, TodoList } from "@/types/todo";
 import TodoColumn from "./TodoColumn";
 
+type Priority = "high" | "medium" | "low";
+
 export default function TodoBoard() {
   const [lists, setLists] = useState<TodoList[]>([]);
   const [todosByList, setTodosByList] = useState<
@@ -103,13 +105,25 @@ export default function TodoBoard() {
   }
 
   // TODOを登録
-  async function handleAddTodo(listId: number, title: string) {
+  async function handleAddTodo(
+    listId: number,
+    title: string,
+    dueDate: string | null,
+    showTime: boolean,
+    priority: Priority
+  ) {
     const response = await fetch("/api/todos", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ title, listId }),
+      body: JSON.stringify({
+        title,
+        listId,
+        dueDate,
+        showTime,
+        priority,
+      }),
     });
 
     const data = await response.json();
@@ -129,7 +143,13 @@ export default function TodoBoard() {
   // TODOを編集・完了
   async function handleUpdateTodo(
     id: number,
-    updateData: { title?: string; completed?: boolean }
+    updateData: {
+      title?: string;
+      completed?: boolean;
+      dueDate?: string | null;
+      priority?: Priority;
+      showTime?: boolean;
+    }
   ) {
     const response = await fetch(`/api/todos/${id}`, {
       method: "PATCH",
@@ -147,12 +167,40 @@ export default function TodoBoard() {
 
     const updatedTodo: Todo = data.todo;
 
-    setTodosByList((prev) => ({
-      ...prev,
-      [updatedTodo.listId!]: (prev[updatedTodo.listId!] ?? []).map(
-        (todo) => todo.id === id ? updatedTodo : todo
-      ),
-    }));
+    if (updatedTodo.listId === null) return;
+
+    const priorityOrder = {
+      high: 1,
+      medium: 2,
+      low: 3,
+    };
+
+    setTodosByList((prev) => {
+      const currentTodos = prev[updatedTodo.listId!] ?? [];
+
+      const updatedTodos = currentTodos.map((todo) =>
+        todo.id === id ? updatedTodo : todo
+      );
+
+      updatedTodos.sort((a, b) => {
+        const priorityDiff =
+          priorityOrder[a.priority] - priorityOrder[b.priority];
+
+        if (priorityDiff !== 0) {
+          return priorityDiff;
+        }
+
+        return (
+          new Date(b.createdAt).getTime() -
+          new Date(a.createdAt).getTime()
+        );
+      });
+
+      return {
+        ...prev,
+        [updatedTodo.listId!]: updatedTodos,
+      };
+    });
   }
 
   // TODOを削除
@@ -233,7 +281,7 @@ export default function TodoBoard() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 p-6">
+    <main className="min-h-screen bg-gray-50 p-3 sm:p-5 lg:p-6">
       <div className="mx-auto max-w-screen-2xl">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -278,7 +326,7 @@ export default function TodoBoard() {
             </p>
           </div>
         ) : (
-          <div className="flex items-start gap-4 overflow-x-auto pb-6">
+          <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 xl:grid-cols-3">
             {lists.map((list) => (
               <TodoColumn
                 key={list.id}

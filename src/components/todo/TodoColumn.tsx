@@ -5,14 +5,30 @@ import type { Todo, TodoList } from "@/types/todo";
 import TodoForm from "./TodoForm";
 import TodoItem from "./TodoItem";
 
+type Priority = "high" | "medium" | "low";
+
 type Props = {
   list: TodoList;
   todos: Todo[];
-  onAddTodo: (listId: number, title: string) => Promise<void>;
+
+  onAddTodo: (
+    listId: number,
+    title: string,
+    dueDate: string | null,
+    showTime: boolean,
+    priority: Priority
+  ) => Promise<void>;
+
   onUpdateTodo: (
     id: number,
-    data: { title?: string; completed?: boolean }
+    data: {
+      title?: string;
+      completed?: boolean;
+      dueDate?: string | null;
+      priority?: Priority;
+    }
   ) => Promise<void>;
+
   onDeleteTodo: (id: number) => Promise<void>;
   onDeleteList: (id: number) => Promise<void>;
 };
@@ -30,7 +46,7 @@ export default function TodoColumn({
   ).length;
 
   return (
-    <section className="flex w-80 shrink-0 flex-col rounded-xl bg-gray-100 p-4">
+    <section className="flex w-full min-w-0 flex-col rounded-xl bg-gray-100 p-3 sm:p-4">
       <div className="mb-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="min-w-0 break-words text-lg font-bold text-gray-800">
@@ -52,7 +68,9 @@ export default function TodoColumn({
       </div>
 
       <TodoForm
-        onAdd={(title) => onAddTodo(list.id, title)}
+        onAdd={(title, dueDate, priority, showTime) =>
+          onAddTodo(list.id, title, dueDate, priority, showTime)
+        }
       />
 
       <div className="mt-4 flex flex-col gap-3">

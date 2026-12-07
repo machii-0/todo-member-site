@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { todos, todoLists } from "@/lib/db/schema";
+import { todos } from "@/lib/db/schema";
 
 // 現在は動作確認用のユーザーID
 // ログイン機能実装後はセッションから取得する
@@ -11,122 +11,121 @@ const userId = 1;
 // TODO編集 API
 export async function PATCH(
   request: Request,
-  context: { params: Promise<{ id: string }> },
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
+    const { id } = await params;
     const todoId = Number(id);
+    const body = await request.json();
 
     if (!Number.isInteger(todoId) || todoId <= 0) {
-      return NextResponse.json(
-        { success: false, message: "不正なTODO IDです" },
-        { status: 400 },
+      return Response.json(
+        { success: false, message: "TODO IDが不正です" },
+        { status: 400 }
       );
     }
-
-    const body = await request.json();
-    const { title, completed, listId } = body;
 
     const updateData: {
       title?: string;
       completed?: boolean;
-      listId?: number;
+      dueDate?: string | null;
+      showTime?: boolean;
+      priority?: "high" | "medium" | "low";
     } = {};
 
-    // タイトルの更新
-    if (title !== undefined) {
-      if (
-        typeof title !== "string" ||
-        title.trim().length === 0 ||
-        title.trim().length > 255
+    if (body.title !== undefined) {
+      if (typeof body.title !== "string" || !body.title.trim()) {
+        return Response.json(
+          { success: false, message: "タイトルが不正です" },
+          { status: 400 }
+        );
+      }
+
+      updateData.title = body.title.trim();
+    }
+
+    if (body.completed !== undefined) {
+      if (typeof body.completed !== "boolean") {
+        return Response.json(
+          { success: false, message: "完了状態が不正です" },
+          { status: 400 }
+        );
+      }
+
+      updateData.completed = body.completed;
+    }
+
+    if (body.dueDate !== undefined) {
+      if (body.dueDate === null || body.dueDate === "") {
+        updateData.dueDate = null;
+      } else if (
+        typeof body.dueDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(body.dueDate) &&
+        !Number.isNaN(Date.parse(body.dueDate))
       ) {
-        return NextResponse.json(
-          { success: false, message: "タイトルは1〜255文字で入力してください" },
-          { status: 400 },
+        updateData.dueDate = body.dueDate;
+      } else {
+        return Response.json(
+          { success: false, message: "期限の日時形式が不正です" },
+          { status: 400 }
         );
       }
-
-      updateData.title = title.trim();
     }
 
-    // 完了状態の更新
-    if (completed !== undefined) {
-      if (typeof completed !== "boolean") {
-        return NextResponse.json(
-          { success: false, message: "completedはbooleanで指定してください" },
-          { status: 400 },
+    if (body.showTime !== undefined) {
+      if (typeof body.showTime !== "boolean") {
+        return Response.json(
+          { success: false, message: "時刻表示の設定が不正です" },
+          { status: 400 }
         );
       }
 
-      updateData.completed = completed;
+      updateData.showTime = body.showTime;
     }
 
-    // 所属リストの変更
-    if (listId !== undefined) {
-      if (!Number.isInteger(listId) || listId <= 0) {
-        return NextResponse.json(
-          { success: false, message: "リストIDが不正です" },
-          { status: 400 },
+    if (body.priority !== undefined) {
+      if (!["high", "medium", "low"].includes(body.priority)) {
+        return Response.json(
+          { success: false, message: "優先度が不正です" },
+          { status: 400 }
         );
       }
 
-      // 変更先リストがユーザーの所有物か確認
-      const [list] = await db
-        .select()
-        .from(todoLists)
-        .where(
-          and(
-            eq(todoLists.id, listId),
-            eq(todoLists.userId, userId),
-          ),
-        );
-
-      if (!list) {
-        return NextResponse.json(
-          { success: false, message: "変更先のTODOリストが見つかりません" },
-          { status: 404 },
-        );
-      }
-
-      updateData.listId = listId;
+      updateData.priority = body.priority;
     }
 
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json(
-        { success: false, message: "更新内容がありません" },
-        { status: 400 },
+      return Response.json(
+        { success: false, message: "更新する項目がありません" },
+        { status: 400 }
       );
     }
 
-    const result = await db
+    const [todo] = await db
       .update(todos)
       .set(updateData)
       .where(
         and(
           eq(todos.id, todoId),
-          eq(todos.userId, userId),
-        ),
+          eq(todos.userId, userId)
+        )
       )
       .returning();
 
-    if (result.length === 0) {
-      return NextResponse.json(
+    if (!todo) {
+      return Response.json(
         { success: false, message: "TODOが見つかりません" },
-        { status: 404 },
+        { status: 404 }
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      message: "TODOを更新しました",
-      todo: result[0],
-    });
+    return Response.json({ success: true, todo });
   } catch (error) {
     console.error("TODO更新エラー:", error);
 
-    return NextResponse.json(
+    return Response.json(
       { success: false, message: "TODOの更新に失敗しました" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
