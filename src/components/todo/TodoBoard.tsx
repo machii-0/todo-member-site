@@ -1,6 +1,9 @@
 
 "use client";
 
+import { DragDropProvider } from "@dnd-kit/react";
+import { isSortable } from "@dnd-kit/react/sortable";
+
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Todo, TodoList } from "@/types/todo";
@@ -42,7 +45,46 @@ export default function TodoBoard() {
             throw new Error(data.message ?? "TODO取得に失敗しました");
           }
 
-          return [list.id, data.todos as Todo[]] as const;
+          const todos = data.todos as Todo[];
+
+          const priorityOrder = {
+            high: 1,
+            medium: 2,
+            low: 3,
+          };
+
+          todos.sort((a, b) => {
+            // ① 未完了を上、完了済みを下
+            if (a.completed !== b.completed) {
+              return a.completed ? 1 : -1;
+            }
+
+            // ② 優先度：高 → 中 → 低
+            const priorityDiff =
+              priorityOrder[a.priority] - priorityOrder[b.priority];
+
+            if (priorityDiff !== 0) return priorityDiff;
+
+            // ③ 期限：近い順（期限なしは最後）
+            const aDueDate = a.dueDate || null;
+            const bDueDate = b.dueDate || null;
+
+            if (aDueDate === null && bDueDate !== null) return 1;
+            if (aDueDate !== null && bDueDate === null) return -1;
+
+            if (aDueDate !== null && bDueDate !== null) {
+              const dueDateDiff = aDueDate.localeCompare(bDueDate);
+
+              if (dueDateDiff !== 0) return dueDateDiff;
+            }
+
+            // ④ 作成日：新しい順
+            return (
+              new Date(b.createdAt).getTime() -
+              new Date(a.createdAt).getTime()
+            );
+          });
+          return [list.id, todos] as const;
         })
       );
 
@@ -142,14 +184,14 @@ export default function TodoBoard() {
 
   // TODOを編集・完了
   async function handleUpdateTodo(
-    id: number,
-    updateData: {
-      title?: string;
-      completed?: boolean;
-      dueDate?: string | null;
-      priority?: Priority;
-      showTime?: boolean;
-    }
+  id: number,
+  updateData: {
+    title?: string;
+    completed?: boolean;
+    dueDate?: string | null;
+    priority?: Priority;
+    showTime?: boolean;
+  }
   ) {
     const response = await fetch(`/api/todos/${id}`, {
       method: "PATCH",
@@ -165,6 +207,7 @@ export default function TodoBoard() {
       throw new Error(data.message ?? "TODO更新に失敗しました");
     }
 
+    // 更新されたTODOを取得
     const updatedTodo: Todo = data.todo;
 
     if (updatedTodo.listId === null) return;
@@ -178,18 +221,38 @@ export default function TodoBoard() {
     setTodosByList((prev) => {
       const currentTodos = prev[updatedTodo.listId!] ?? [];
 
+      // 更新したTODOを置き換える
       const updatedTodos = currentTodos.map((todo) =>
         todo.id === id ? updatedTodo : todo
       );
 
+      // 並び替え
       updatedTodos.sort((a, b) => {
+        // ① 未完了を上、完了済みを下
+        if (a.completed !== b.completed) {
+          return a.completed ? 1 : -1;
+        }
+
+        // ② 優先度：高 → 中 → 低
         const priorityDiff =
           priorityOrder[a.priority] - priorityOrder[b.priority];
 
-        if (priorityDiff !== 0) {
-          return priorityDiff;
+        if (priorityDiff !== 0) return priorityDiff;
+
+        // ③ 期限：近い順（期限なしは最後）
+        const aDueDate = a.dueDate || null;
+        const bDueDate = b.dueDate || null;
+
+        if (aDueDate === null && bDueDate !== null) return 1;
+        if (aDueDate !== null && bDueDate === null) return -1;
+
+        if (aDueDate !== null && bDueDate !== null) {
+          const dueDateDiff = aDueDate.localeCompare(bDueDate);
+
+          if (dueDateDiff !== 0) return dueDateDiff;
         }
 
+        // ④ 作成日：新しい順
         return (
           new Date(b.createdAt).getTime() -
           new Date(a.createdAt).getTime()
@@ -280,6 +343,64 @@ export default function TodoBoard() {
     );
   }
 
+  // TODOリストの並び替え
+  async function handleReorderLists(
+    event: Parameters<
+      NonNullable<
+        React.ComponentProps<typeof DragDropProvider>["onDragEnd"]
+      >
+    >[0]
+  ) {
+    if (event.canceled) return;
+
+    const source = event.operation.source;
+
+    if (!isSortable(source)) return;
+
+    const { initialIndex, index } = source;
+
+    if (initialIndex === index) return;
+
+    const reorderedLists = [...lists];
+    const [movedList] = reorderedLists.splice(initialIndex, 1);
+
+    if (!movedList) return;
+
+    reorderedLists.splice(index, 0, movedList);
+
+    // 先に画面へ反映
+    setLists(reorderedLists);
+
+    try {
+      const response = await fetch("/api/todo-lists/reorder", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          listIds: reorderedLists.map((list) => list.id),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message ?? "並び替えに失敗しました");
+      }
+
+      setLists(data.lists);
+    } catch (error) {
+      // 保存に失敗したら元の順番に戻す
+      setLists(lists);
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : "並び替えに失敗しました"
+      );
+    }
+  }
+
   return (
     <main className="min-h-screen bg-gray-50 p-3 sm:p-5 lg:p-6">
       <div className="mx-auto max-w-screen-2xl">
@@ -326,19 +447,22 @@ export default function TodoBoard() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 xl:grid-cols-3">
-            {lists.map((list) => (
-              <TodoColumn
-                key={list.id}
-                list={list}
-                todos={todosByList[list.id] ?? []}
-                onAddTodo={handleAddTodo}
-                onUpdateTodo={handleUpdateTodo}
-                onDeleteTodo={handleDeleteTodo}
-                onDeleteList={handleDeleteList}
-              />
-            ))}
-          </div>
+          <DragDropProvider onDragEnd={handleReorderLists}>
+            <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 xl:grid-cols-3">
+              {lists.map((list, index) => (
+                <TodoColumn
+                  key={list.id}
+                  list={list}
+                  index={index}
+                  todos={todosByList[list.id] ?? []}
+                  onAddTodo={handleAddTodo}
+                  onUpdateTodo={handleUpdateTodo}
+                  onDeleteTodo={handleDeleteTodo}
+                  onDeleteList={handleDeleteList}
+                />
+              ))}
+            </div>
+          </DragDropProvider>
         )}
       </div>
     </main>

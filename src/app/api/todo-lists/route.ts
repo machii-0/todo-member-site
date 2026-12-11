@@ -1,20 +1,19 @@
 
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, asc, desc } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { todoLists } from "@/lib/db/schema";
 
 // TODOリスト一覧を取得
 export async function GET() {
   try {
-    // 仮のユーザーID
-    // 認証機能を実装したらログインユーザーのIDに変更する
     const userId = 1;
 
     const lists = await db
       .select()
       .from(todoLists)
-      .where(eq(todoLists.userId, userId));
+      .where(eq(todoLists.userId, userId))
+      .orderBy(asc(todoLists.sortOrder), asc(todoLists.id));
 
     return NextResponse.json({
       success: true,
@@ -50,14 +49,26 @@ export async function POST(request: Request) {
       );
     }
 
-    // 仮のユーザーID
     const userId = 1;
+
+    // 現在の最後の並び順を取得
+    const [lastList] = await db
+      .select({
+        sortOrder: todoLists.sortOrder,
+      })
+      .from(todoLists)
+      .where(eq(todoLists.userId, userId))
+      .orderBy(desc(todoLists.sortOrder))
+      .limit(1);
+
+    const nextSortOrder = (lastList?.sortOrder ?? -1) + 1;
 
     const [newList] = await db
       .insert(todoLists)
       .values({
         userId,
         name,
+        sortOrder: nextSortOrder,
       })
       .returning();
 

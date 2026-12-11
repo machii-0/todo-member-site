@@ -2,7 +2,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { todos, todoLists } from "@/lib/db/schema";
-import { and, eq, desc, sql } from "drizzle-orm";
+import { and, eq, asc, desc, sql } from "drizzle-orm";
+
 
 // TODO一覧を取得
 export async function GET(request: Request) {
@@ -50,12 +51,24 @@ export async function GET(request: Request) {
         ),
       )
       .orderBy(
+        // ① 未完了を上、完了済みを下
+        sql`CASE
+          WHEN ${todos.completed} = false THEN 0
+          ELSE 1
+        END`,
+
+        // ② 優先度：高 → 中 → 低
         sql`CASE
           WHEN ${todos.priority} = 'high' THEN 1
           WHEN ${todos.priority} = 'medium' THEN 2
           WHEN ${todos.priority} = 'low' THEN 3
           ELSE 4
         END`,
+
+        // ③ 期限が近い順（NULLは最後）
+        sql`${todos.dueDate} ASC NULLS LAST`,
+
+        // ⑤ 作成日が新しい順
         desc(todos.createdAt)
       );
 

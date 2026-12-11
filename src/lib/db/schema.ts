@@ -13,8 +13,8 @@ import {
 // 会員テーブル
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
-  name: varchar("name", { length: 100 }).notNull(),
-  email: varchar("email", { length: 255 }).notNull().unique(),
+  name: varchar("name", { length: 100 }).notNull().unique(),
+  //email: varchar("email", { length: 255 }).notNull().unique(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -26,6 +26,7 @@ export const todoLists = pgTable("todo_lists", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 100 }).notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),//リストの表示順
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -44,13 +45,9 @@ export const todos = pgTable("todos", {
   listId: integer("list_id")
     .references(() => todoLists.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
-  completed: boolean("completed").default(false).notNull(),
+  completed: boolean("completed").default(false).notNull(),//ToDoの状態(完了)
   createdAt: timestamp("created_at").defaultNow().notNull(),
-  // 期限
-  dueDate: timestamp("due_date", { mode: "string" }),
-  showTime: boolean("show_time").default(false).notNull(),
-  // 優先度
-  priority: todoPriorityEnum("priority")
-    .default("medium")
-    .notNull(),
+  dueDate: timestamp("due_date", { mode: "string" }),// 期限
+  showTime: boolean("show_time").default(false).notNull(),// 時刻の表示
+  priority: todoPriorityEnum("priority").default("medium").notNull(),// 優先度
 });

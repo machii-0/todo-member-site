@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useSortable } from "@dnd-kit/react/sortable";
 import type { Todo, TodoList } from "@/types/todo";
 import TodoForm from "./TodoForm";
 import TodoItem from "./TodoItem";
@@ -9,6 +10,7 @@ type Priority = "high" | "medium" | "low";
 
 type Props = {
   list: TodoList;
+  index: number;
   todos: Todo[];
 
   onAddTodo: (
@@ -26,6 +28,7 @@ type Props = {
       completed?: boolean;
       dueDate?: string | null;
       priority?: Priority;
+      showTime?: boolean;
     }
   ) => Promise<void>;
 
@@ -35,23 +38,50 @@ type Props = {
 
 export default function TodoColumn({
   list,
+  index,
   todos,
   onAddTodo,
   onUpdateTodo,
   onDeleteTodo,
   onDeleteList,
 }: Props) {
+  const {
+    ref,
+    handleRef,
+    isDragging,
+  } = useSortable({
+    id: list.id,
+    index,
+  });
+
   const completedCount = todos.filter(
     (todo) => todo.completed
   ).length;
 
   return (
-    <section className="flex w-full min-w-0 flex-col rounded-xl bg-gray-100 p-3 sm:p-4">
+    <section
+      ref={ref}
+      className={`flex w-full min-w-0 flex-col rounded-xl bg-gray-100 p-3 transition-shadow sm:p-4 ${
+        isDragging ? "opacity-50 shadow-lg" : ""
+      }`}
+    >
       <div className="mb-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 break-words text-lg font-bold text-gray-800">
-            {list.name}
-          </h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              ref={handleRef}
+              type="button"
+              aria-label={`${list.name}をドラッグして並び替え`}
+              title="ドラッグして並び替え"
+              className="shrink-0 cursor-grab touch-none rounded px-1 py-1 text-gray-500 hover:bg-gray-200 active:cursor-grabbing"
+            >
+              ⠿
+            </button>
+
+            <h2 className="min-w-0 break-words text-lg font-bold text-gray-800">
+              {list.name}
+            </h2>
+          </div>
 
           <button
             type="button"
@@ -68,8 +98,14 @@ export default function TodoColumn({
       </div>
 
       <TodoForm
-        onAdd={(title, dueDate, priority, showTime) =>
-          onAddTodo(list.id, title, dueDate, priority, showTime)
+        onAdd={(title, dueDate, showTime, priority) =>
+          onAddTodo(
+            list.id,
+            title,
+            dueDate,
+            showTime,
+            priority
+          )
         }
       />
 

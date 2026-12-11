@@ -15,6 +15,7 @@ type Props = {
       completed?: boolean;
       dueDate?: string | null;
       priority?: Priority;
+      showTime?: boolean;
     }
   ) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
