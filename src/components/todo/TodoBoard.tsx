@@ -3,6 +3,7 @@
 
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
+import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -12,6 +13,37 @@ import TodoColumn from "./TodoColumn";
 type Priority = "high" | "medium" | "low";
 
 export default function TodoBoard() {
+  const router = useRouter();
+  const [logoutLoading, setLogoutLoading] = useState(false);
+
+  // ログアウト処理
+  async function handleLogout() {
+    if (logoutLoading) return;
+
+    setLogoutLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message ?? "ログアウトに失敗しました。");
+      }
+
+      router.push("/login");
+      router.refresh();
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "ログアウトに失敗しました。"
+      );
+      setLogoutLoading(false);
+    }
+  }
   const [lists, setLists] = useState<TodoList[]>([]);
   const [todosByList, setTodosByList] = useState<
     Record<number, Todo[]>
@@ -65,6 +97,11 @@ export default function TodoBoard() {
 
             if (priorityDiff !== 0) return priorityDiff;
 
+            // ③ 時刻表示ありを上にする
+            if (a.showTime !== b.showTime) {
+              return a.showTime ? -1 : 1;
+            }
+
             // ③ 期限：近い順（期限なしは最後）
             const aDueDate = a.dueDate || null;
             const bDueDate = b.dueDate || null;
@@ -78,10 +115,10 @@ export default function TodoBoard() {
               if (dueDateDiff !== 0) return dueDateDiff;
             }
 
-            // ④ 作成日：新しい順
+            // ④ 作成日：古い順
             return (
-              new Date(b.createdAt).getTime() -
-              new Date(a.createdAt).getTime()
+              new Date(a.createdAt).getTime() -
+              new Date(b.createdAt).getTime()
             );
           });
           return [list.id, todos] as const;
@@ -239,6 +276,11 @@ export default function TodoBoard() {
 
         if (priorityDiff !== 0) return priorityDiff;
 
+        // ③ 時刻表示ありを上にする
+        if (a.showTime !== b.showTime) {
+          return a.showTime ? -1 : 1;
+        }
+
         // ③ 期限：近い順（期限なしは最後）
         const aDueDate = a.dueDate || null;
         const bDueDate = b.dueDate || null;
@@ -252,10 +294,10 @@ export default function TodoBoard() {
           if (dueDateDiff !== 0) return dueDateDiff;
         }
 
-        // ④ 作成日：新しい順
+        // ④ 作成日：古い順
         return (
-          new Date(b.createdAt).getTime() -
-          new Date(a.createdAt).getTime()
+          new Date(a.createdAt).getTime() -
+          new Date(b.createdAt).getTime()
         );
       });
 
@@ -405,15 +447,16 @@ export default function TodoBoard() {
     <main className="min-h-screen bg-gray-50 p-3 sm:p-5 lg:p-6">
       <div className="mx-auto max-w-screen-2xl">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              TODO管理
-            </h1>
-            <p className="mt-1 text-sm text-gray-500">
-              リストごとにTODOを管理できます
-            </p>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            TODO管理
+          </h1>
+          <p className="mt-1 text-sm text-gray-500">
+            リストごとにTODOを管理できます
+          </p>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-2">
           <form
             onSubmit={handleAddList}
             className="flex gap-2"
@@ -435,7 +478,17 @@ export default function TodoBoard() {
               リスト追加
             </button>
           </form>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={logoutLoading}
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            {logoutLoading ? "ログアウト中..." : "ログアウト"}
+          </button>
         </div>
+      </div>
 
         {lists.length === 0 ? (
           <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">

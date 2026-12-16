@@ -3,10 +3,7 @@ import { NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { todos } from "@/lib/db/schema";
-
-// 現在は動作確認用のユーザーID
-// ログイン機能実装後はセッションから取得する
-const userId = 1;
+import { getCurrentUserId } from "@/lib/auth/current-user";
 
 // TODO編集 API
 export async function PATCH(
@@ -14,13 +11,23 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // ログイン中のユーザーIDを取得
+    const userId = await getCurrentUserId();
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, message: "ログインしてください。" },
+        { status: 401 }
+      );
+    }
+
     const { id } = await params;
     const todoId = Number(id);
     const body = await request.json();
 
     if (!Number.isInteger(todoId) || todoId <= 0) {
-      return Response.json(
-        { success: false, message: "TODO IDが不正です" },
+      return NextResponse.json(
+        { success: false, message: "不正なTODO IDです。" },
         { status: 400 }
       );
     }
@@ -35,8 +42,8 @@ export async function PATCH(
 
     if (body.title !== undefined) {
       if (typeof body.title !== "string" || !body.title.trim()) {
-        return Response.json(
-          { success: false, message: "タイトルが不正です" },
+        return NextResponse.json(
+          { success: false, message: "タイトルが不正です。" },
           { status: 400 }
         );
       }
@@ -46,8 +53,8 @@ export async function PATCH(
 
     if (body.completed !== undefined) {
       if (typeof body.completed !== "boolean") {
-        return Response.json(
-          { success: false, message: "完了状態が不正です" },
+        return NextResponse.json(
+          { success: false, message: "完了状態が不正です。" },
           { status: 400 }
         );
       }
@@ -65,8 +72,8 @@ export async function PATCH(
       ) {
         updateData.dueDate = body.dueDate;
       } else {
-        return Response.json(
-          { success: false, message: "期限の日時形式が不正です" },
+        return NextResponse.json(
+          { success: false, message: "期限の日時形式が不正です。" },
           { status: 400 }
         );
       }
@@ -74,8 +81,8 @@ export async function PATCH(
 
     if (body.showTime !== undefined) {
       if (typeof body.showTime !== "boolean") {
-        return Response.json(
-          { success: false, message: "時刻表示の設定が不正です" },
+        return NextResponse.json(
+          { success: false, message: "時刻表示の設定が不正です。" },
           { status: 400 }
         );
       }
@@ -85,8 +92,8 @@ export async function PATCH(
 
     if (body.priority !== undefined) {
       if (!["high", "medium", "low"].includes(body.priority)) {
-        return Response.json(
-          { success: false, message: "優先度が不正です" },
+        return NextResponse.json(
+          { success: false, message: "優先度が不正です。" },
           { status: 400 }
         );
       }
@@ -95,8 +102,8 @@ export async function PATCH(
     }
 
     if (Object.keys(updateData).length === 0) {
-      return Response.json(
-        { success: false, message: "更新する項目がありません" },
+      return NextResponse.json(
+        { success: false, message: "更新する項目がありません。" },
         { status: 400 }
       );
     }
@@ -113,18 +120,18 @@ export async function PATCH(
       .returning();
 
     if (!todo) {
-      return Response.json(
-        { success: false, message: "TODOが見つかりません" },
+      return NextResponse.json(
+        { success: false, message: "TODOが見つかりません。" },
         { status: 404 }
       );
     }
 
-    return Response.json({ success: true, todo });
+    return NextResponse.json({ success: true, todo });
   } catch (error) {
     console.error("TODO更新エラー:", error);
 
-    return Response.json(
-      { success: false, message: "TODOの更新に失敗しました" },
+    return NextResponse.json(
+      { success: false, message: "TODOの更新に失敗しました。" },
       { status: 500 }
     );
   }
@@ -133,16 +140,26 @@ export async function PATCH(
 // TODO削除 API
 export async function DELETE(
   request: Request,
-  context: { params: Promise<{ id: string }> },
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    // ログイン中のユーザーIDを取得
+    const userId = await getCurrentUserId();
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, message: "ログインしてください。" },
+        { status: 401 }
+      );
+    }
+
     const { id } = await context.params;
     const todoId = Number(id);
 
     if (!Number.isInteger(todoId) || todoId <= 0) {
       return NextResponse.json(
-        { success: false, message: "不正なTODO IDです" },
-        { status: 400 },
+        { success: false, message: "不正なTODO IDです。" },
+        { status: 400 }
       );
     }
 
@@ -151,29 +168,29 @@ export async function DELETE(
       .where(
         and(
           eq(todos.id, todoId),
-          eq(todos.userId, userId),
-        ),
+          eq(todos.userId, userId)
+        )
       )
       .returning();
 
     if (result.length === 0) {
       return NextResponse.json(
-        { success: false, message: "TODOが見つかりません" },
-        { status: 404 },
+        { success: false, message: "TODOが見つかりません。" },
+        { status: 404 }
       );
     }
 
     return NextResponse.json({
       success: true,
-      message: "TODOを削除しました",
+      message: "TODOを削除しました。",
       todo: result[0],
     });
   } catch (error) {
     console.error("TODO削除エラー:", error);
 
     return NextResponse.json(
-      { success: false, message: "TODOの削除に失敗しました" },
-      { status: 500 },
+      { success: false, message: "TODOの削除に失敗しました。" },
+      { status: 500 }
     );
   }
 }

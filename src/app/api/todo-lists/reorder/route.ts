@@ -3,10 +3,21 @@ import { NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { todoLists } from "@/lib/db/schema";
+import { getCurrentUserId } from "@/lib/auth/current-user";
 
 // TODOリストの並び順を更新
 export async function PATCH(request: Request) {
   try {
+    // ログイン中のユーザーIDを取得
+    const userId = await getCurrentUserId();
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, message: "ログインしてください。" },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
     const listIds: unknown = body.listIds;
 
@@ -19,12 +30,10 @@ export async function PATCH(request: Request) {
       new Set(listIds).size !== listIds.length
     ) {
       return NextResponse.json(
-        { success: false, message: "リストIDの指定が正しくありません" },
+        { success: false, message: "リストIDの指定が正しくありません。" },
         { status: 400 }
       );
     }
-
-    const userId = 1;
 
     // ユーザーが所有するリストを取得
     const currentLists = await db
@@ -40,7 +49,7 @@ export async function PATCH(request: Request) {
       !currentIds.every((id) => listIds.includes(id))
     ) {
       return NextResponse.json(
-        { success: false, message: "リストの指定が正しくありません" },
+        { success: false, message: "リストの指定が正しくありません。" },
         { status: 400 }
       );
     }
@@ -75,7 +84,7 @@ export async function PATCH(request: Request) {
     console.error("TODOリスト並び替えエラー:", error);
 
     return NextResponse.json(
-      { success: false, message: "リストの並び替えに失敗しました" },
+      { success: false, message: "リストの並び替えに失敗しました。" },
       { status: 500 }
     );
   }

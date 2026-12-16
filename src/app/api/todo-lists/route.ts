@@ -1,14 +1,25 @@
 
 import { NextResponse } from "next/server";
 import { eq, asc, desc } from "drizzle-orm";
+
 import { db } from "@/lib/db";
 import { todoLists } from "@/lib/db/schema";
+import { getCurrentUserId } from "@/lib/auth/current-user";
 
 // TODOリスト一覧を取得
 export async function GET() {
   try {
-    const userId = 1;
+    // ログインユーザーを取得
+    const userId = await getCurrentUserId();
 
+    if (userId === null) {
+      return NextResponse.json(
+        { success: false, message: "ログインしてください。" },
+        { status: 401 }
+      );
+    }
+
+    // ログインユーザー自身のリストだけ取得
     const lists = await db
       .select()
       .from(todoLists)
@@ -23,7 +34,10 @@ export async function GET() {
     console.error("TODOリスト取得エラー:", error);
 
     return NextResponse.json(
-      { success: false, message: "TODOリストの取得に失敗しました" },
+      {
+        success: false,
+        message: "TODOリストの取得に失敗しました。",
+      },
       { status: 500 }
     );
   }
@@ -32,26 +46,41 @@ export async function GET() {
 // TODOリストを新規作成
 export async function POST(request: Request) {
   try {
+    // ログインユーザーを取得
+    const userId = await getCurrentUserId();
+
+    if (userId === null) {
+      return NextResponse.json(
+        { success: false, message: "ログインしてください。" },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
-    const name = body.name?.trim();
+    const name =
+      typeof body.name === "string" ? body.name.trim() : "";
 
     if (!name) {
       return NextResponse.json(
-        { success: false, message: "リスト名を入力してください" },
+        {
+          success: false,
+          message: "リスト名を入力してください。",
+        },
         { status: 400 }
       );
     }
 
     if (name.length > 100) {
       return NextResponse.json(
-        { success: false, message: "リスト名は100文字以内で入力してください" },
+        {
+          success: false,
+          message: "リスト名は100文字以内で入力してください。",
+        },
         { status: 400 }
       );
     }
 
-    const userId = 1;
-
-    // 現在の最後の並び順を取得
+    // 現在のリストの最大並び順を取得
     const [lastList] = await db
       .select({
         sortOrder: todoLists.sortOrder,
@@ -63,6 +92,7 @@ export async function POST(request: Request) {
 
     const nextSortOrder = (lastList?.sortOrder ?? -1) + 1;
 
+    // ログインユーザーのリストとして登録
     const [newList] = await db
       .insert(todoLists)
       .values({
@@ -83,7 +113,10 @@ export async function POST(request: Request) {
     console.error("TODOリスト作成エラー:", error);
 
     return NextResponse.json(
-      { success: false, message: "TODOリストの作成に失敗しました" },
+      {
+        success: false,
+        message: "TODOリストの作成に失敗しました。",
+      },
       { status: 500 }
     );
   }
