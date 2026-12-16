@@ -4,6 +4,15 @@ import { db } from "@/lib/db";
 import { users, todoLists, todos } from "@/lib/db/schema";
 import { hashPassword } from "@/lib/auth/password";
 
+// TODO初期データの型
+type SeedTodo = {
+  title: string;
+  priority: "high" | "medium" | "low";
+  completed: boolean;
+  dueDate?: string | null;
+  showTime?: boolean;
+};
+
 async function seed() {
   try {
     console.log("初期データの登録を開始します。");
@@ -32,7 +41,11 @@ async function seed() {
       .returning({ id: users.id });
 
     // TODOリスト登録
-    const listData = [
+    const listData: {
+        name: string;
+        sortOrder: number;
+        todos: SeedTodo[];
+        }[] = [
       {
         name: "TODOリスト作成(要件定義書)",
         sortOrder: 0,
