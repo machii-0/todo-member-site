@@ -12,7 +12,11 @@ import TodoColumn from "./TodoColumn";
 
 type Priority = "high" | "medium" | "low";
 
-export default function TodoBoard() {
+type Props = {
+  isAdmin: boolean;
+};
+
+export default function TodoBoard({ isAdmin }: Props) {
   const router = useRouter();
   const [logoutLoading, setLogoutLoading] = useState(false);
 
@@ -332,6 +336,40 @@ export default function TodoBoard() {
     }));
   }
 
+  // TODOリスト名を編集
+  async function handleUpdateList(id: number, name: string) {
+    const trimmedName = name.trim();
+
+    if (!trimmedName || trimmedName.length > 100) {
+      throw new Error("リスト名は1〜100文字で入力してください。");
+    }
+
+    const response = await fetch(`/api/todo-lists/${id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: trimmedName,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message ?? "リスト名の更新に失敗しました。");
+    }
+
+    // 画面上のリスト名を更新
+    setLists((prev) =>
+      prev.map((list) =>
+        list.id === id
+          ? { ...list, name: data.list.name }
+          : list
+      )
+    );
+  }
+
 
   // TODOリストを削除
   async function handleDeleteList(id: number) {
@@ -479,6 +517,16 @@ export default function TodoBoard() {
             </button>
           </form>
 
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => router.push("/admin")}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              管理画面
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleLogout}
@@ -510,6 +558,7 @@ export default function TodoBoard() {
                   todos={todosByList[list.id] ?? []}
                   onAddTodo={handleAddTodo}
                   onUpdateTodo={handleUpdateTodo}
+                  onUpdateList={handleUpdateList}
                   onDeleteTodo={handleDeleteTodo}
                   onDeleteList={handleDeleteList}
                 />

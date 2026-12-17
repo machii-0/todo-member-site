@@ -16,6 +16,8 @@ export const users = pgTable("users", {
   name: varchar("name", { length: 100 }).notNull().unique(),
   //email: varchar("email", { length: 255 }).notNull().unique(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+  // 管理者権限
+  admin: boolean("admin").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
