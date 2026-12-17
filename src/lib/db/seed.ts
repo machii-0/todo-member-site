@@ -17,28 +17,77 @@ async function seed() {
   try {
     console.log("初期データの登録を開始します。");
 
-    // 初期ユーザーを確認
+        // 一般会員を確認
     const existingUser = await db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.name, "user"))
       .limit(1);
 
+    let userId: number;
+    let isNewUser = false;
+
     if (existingUser.length > 0) {
+      userId = existingUser[0].id;
       console.log("初期ユーザーはすでに存在します。");
-      return;
+    } else {
+      const passwordHash = await hashPassword("password");
+
+      const [user] = await db
+        .insert(users)
+        .values({
+          name: "user",
+          passwordHash,
+          admin: false,
+        })
+        .returning({ id: users.id });
+
+      userId = user.id;
+      isNewUser = true;
     }
 
-    // 初期ユーザー登録
-    const passwordHash = await hashPassword("password");
+    // 管理者アカウントの設定を確認
+    const adminUsername = process.env.ADMIN_USERNAME;
+    const adminPassword = process.env.ADMIN_PASSWORD;
 
-    const [user] = await db
-      .insert(users)
-      .values({
-        name: "user",
-        passwordHash,
-      })
-      .returning({ id: users.id });
+    if (!adminUsername || !adminPassword) {
+      throw new Error("管理者アカウントの環境変数が設定されていません。");
+    }
+
+    if (adminUsername === "user") {
+      throw new Error("管理者のユーザー名に user は指定できません。");
+    }
+
+    if (adminPassword.length < 12) {
+      throw new Error("管理者パスワードは12文字以上にしてください。");
+    }
+
+    const existingAdmin = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.name, adminUsername))
+      .limit(1);
+
+    if (existingAdmin.length === 0) {
+      const adminPasswordHash = await hashPassword(adminPassword);
+
+      await db.insert(users).values({
+        name: adminUsername,
+        passwordHash: adminPasswordHash,
+        admin: true,
+      });
+
+      console.log("管理者アカウントを作成しました。");
+      console.log(`管理者ユーザー名: ${adminUsername}`);
+    } else {
+      console.log("管理者アカウントはすでに存在します。");
+    }
+
+    // 一般会員が既存の場合、TODO初期データは登録しない
+    if (!isNewUser) {
+      console.log("初期ユーザーが存在するため、TODO初期データはスキップします。");
+      return;
+    }
 
     // TODOリスト登録
     const listData: {
@@ -101,7 +150,7 @@ async function seed() {
       const [list] = await db
         .insert(todoLists)
         .values({
-          userId: user.id,
+          userId,
           name: listDataItem.name,
           sortOrder: listDataItem.sortOrder,
         })
@@ -109,7 +158,7 @@ async function seed() {
 
       await db.insert(todos).values(
         listDataItem.todos.map((todo) => ({
-          userId: user.id,
+          userId,
           listId: list.id,
           title: todo.title,
           priority: todo.priority,

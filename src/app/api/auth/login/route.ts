@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
       user: {
         id: user.id,
         name: user.name,
+        admin: user.admin,
       },
     });
   } catch (error) {
