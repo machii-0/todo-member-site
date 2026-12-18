@@ -14,9 +14,10 @@ type Priority = "high" | "medium" | "low";
 
 type Props = {
   isAdmin: boolean;
+  userName: string;
 };
 
-export default function TodoBoard({ isAdmin }: Props) {
+export default function TodoBoard({ isAdmin, userName }: Props) {
   const router = useRouter();
   const [logoutLoading, setLogoutLoading] = useState(false);
 
@@ -492,6 +493,12 @@ export default function TodoBoard({ isAdmin }: Props) {
           <p className="mt-1 text-sm text-gray-500">
             リストごとにTODOを管理できます
           </p>
+          <div className="flex items-center gap-2 text-sm text-gray-500">
+            <span>ログイン中：</span>
+            <span className="font-bold text-gray-800">
+              {userName}
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

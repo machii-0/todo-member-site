@@ -31,5 +31,5 @@ export default async function Home() {
     redirect("/login");
   }
 
-  return <TodoBoard isAdmin={user.admin} />;
+  return <TodoBoard isAdmin={user.admin} userName={user.name} />;
 }

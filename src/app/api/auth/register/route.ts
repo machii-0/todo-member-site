@@ -69,6 +69,7 @@ export async function POST(request: NextRequest) {
       .values({
         name: normalizedName,
         passwordHash,
+        admin: false,
       })
       .returning({
         id: users.id,
