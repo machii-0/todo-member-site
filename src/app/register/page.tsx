@@ -89,6 +89,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               minLength={8}
+              maxLength={255}
               required
               autoComplete="new-password"
               className="w-full rounded border border-gray-300 px-3 py-2"
@@ -105,6 +106,7 @@ export default function RegisterPage() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               minLength={8}
+              maxLength={255}
               required
               autoComplete="new-password"
               className="w-full rounded border border-gray-300 px-3 py-2"

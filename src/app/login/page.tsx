@@ -59,6 +59,7 @@ export default function LoginPage() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              maxLength={100}
               required
               className="w-full rounded border border-gray-300 px-3 py-2"
             />
@@ -72,6 +73,7 @@ export default function LoginPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              maxLength={255}
               required
               className="w-full rounded border border-gray-300 px-3 py-2"
             />

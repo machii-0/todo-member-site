@@ -243,6 +243,7 @@ export default function UserList() {
             value={searchName}
             onChange={(e) => setSearchName(e.target.value)}
             placeholder="ユーザー名で検索"
+            maxLength={100}
             className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none focus:border-blue-500 sm:flex-1"
           />
 
