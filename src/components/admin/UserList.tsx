@@ -194,10 +194,6 @@ export default function UserList() {
     );
   });
 
-  // ユーザー数の集計
-  const adminCount = users.filter((user) => user.admin).length;
-  const memberCount = users.filter((user) => !user.admin).length;
-
   if (loading) {
     return <p className="text-gray-500">ユーザー一覧を読み込んでいます...</p>;
   }
@@ -208,31 +204,6 @@ export default function UserList() {
       <h2 className="mb-4 text-center text-lg font-bold text-gray-800">
         ユーザー一覧
       </h2>
-      {/* <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-          <p className="text-sm text-gray-500">総ユーザー数</p>
-          <p className="mt-2 text-2xl font-bold text-gray-800">
-            {users.length}
-            <span className="ml-1 text-sm font-normal">人</span>
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-          <p className="text-sm text-blue-600">管理者</p>
-          <p className="mt-2 text-2xl font-bold text-blue-700">
-            {adminCount}
-            <span className="ml-1 text-sm font-normal">人</span>
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <p className="text-sm text-gray-500">一般会員</p>
-          <p className="mt-2 text-2xl font-bold text-gray-800">
-            {memberCount}
-            <span className="ml-1 text-sm font-normal">人</span>
-          </p>
-        </div>
-      </div> */}
 
       {/* 検索・並び替え・ユーザー数 */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

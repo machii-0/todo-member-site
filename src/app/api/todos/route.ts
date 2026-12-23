@@ -1,6 +1,6 @@
 
 import { NextResponse } from "next/server";
-import { and, eq, desc, asc, sql } from "drizzle-orm";
+import { and, eq, asc, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { todos, todoLists } from "@/lib/db/schema";

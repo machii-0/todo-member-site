@@ -1,68 +1,13 @@
-
 "use client";
 
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
 import { useRouter } from "next/navigation";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
-import type { Todo, TodoList } from "@/types/todo";
 import TodoColumn from "./TodoColumn";
-
-type Priority = "high" | "medium" | "low";
-
-
-// TODOの並び替え
-function sortTodos(todos: Todo[]): Todo[] {
-  const priorityOrder = {
-    high: 1,
-    medium: 2,
-    low: 3,
-  };
-
-  return [...todos].sort((a, b) => {
-    // ① 未完了を上、完了済みを下
-    if (a.completed !== b.completed) {
-      return a.completed ? 1 : -1;
-    }
-
-    // ② 優先度：高 → 中 → 低
-    const priorityDiff =
-      priorityOrder[a.priority] - priorityOrder[b.priority];
-
-    if (priorityDiff !== 0) return priorityDiff;
-
-    // ③ 時刻表示ありを上にする
-    if (a.showTime !== b.showTime) {
-      return a.showTime ? -1 : 1;
-    }
-
-    // ④ 期限：近い順（期限なしは最後）
-    const aDueDate = a.dueDate || null;
-    const bDueDate = b.dueDate || null;
-
-    if (aDueDate === null && bDueDate !== null) return 1;
-    if (aDueDate !== null && bDueDate === null) return -1;
-
-    if (aDueDate !== null && bDueDate !== null) {
-      const dueDateDiff = aDueDate.localeCompare(bDueDate);
-
-      if (dueDateDiff !== 0) return dueDateDiff;
-    }
-
-    // ⑤ 作成日：古い順
-    const createdAtDiff =
-      new Date(a.createdAt).getTime() -
-      new Date(b.createdAt).getTime();
-
-    if (createdAtDiff !== 0) return createdAtDiff;
-
-    // 作成日時が同じ場合はIDが小さいものを先にする
-    return a.id - b.id;
-  });
-}
-
+import { useTodoBoard } from "@/hooks/todo/useTodoBoard";
 
 type Props = {
   isAdmin: boolean;
@@ -72,6 +17,8 @@ type Props = {
 export default function TodoBoard({ isAdmin, userName }: Props) {
   const router = useRouter();
   const [logoutLoading, setLogoutLoading] = useState(false);
+  // 新しいTODOリスト名
+  const [listName, setListName] = useState("");
 
   // ログアウト処理
   async function handleLogout() {
@@ -101,92 +48,26 @@ export default function TodoBoard({ isAdmin, userName }: Props) {
       setLogoutLoading(false);
     }
   }
-  const [lists, setLists] = useState<TodoList[]>([]);
-  const [todosByList, setTodosByList] = useState<
-    Record<number, Todo[]>
-  >({});
-  const [listName, setListName] = useState("");
-  const [loading, setLoading] = useState(true);
+  const {
+    lists,
+    setLists,
+    todosByList,
+    loading,
+    handleAddTodo,
+    handleUpdateTodo,
+    handleDeleteTodo,
+    handleAddList: addList,
+    handleUpdateList,
+    handleDeleteList: deleteList,
+    handleReorderLists,
+  } = useTodoBoard();
 
-  // TODOリストと各リストのTODOを取得
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-
-      const listResponse = await fetch("/api/todo-lists");
-      const listData = await listResponse.json();
-
-      if (!listResponse.ok || !listData.success) {
-        throw new Error(listData.message ?? "リスト取得に失敗しました");
-      }
-
-      const fetchedLists: TodoList[] = listData.lists;
-      setLists(fetchedLists);
-
-      const entries = await Promise.all(
-        fetchedLists.map(async (list) => {
-          const response = await fetch(
-            `/api/todos?listId=${list.id}`
-          );
-          const data = await response.json();
-
-          if (!response.ok || !data.success) {
-            throw new Error(data.message ?? "TODO取得に失敗しました");
-          }
-
-          const todos = sortTodos(data.todos as Todo[]);
-          return [list.id, todos] as const;
-        })
-      );
-
-      setTodosByList(Object.fromEntries(entries));
-    } catch (error) {
-      console.error(error);
-      alert(
-        error instanceof Error
-          ? error.message
-          : "データの取得に失敗しました"
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
-
-  // TODOリストを作成
+// TODOリストを作成
   async function handleAddList(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    const name = listName.trim();
-
-    if (!name || name.length > 100) return;
-
     try {
-      const response = await fetch("/api/todo-lists", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ name }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message ?? "リスト作成に失敗しました");
-      }
-
-      const newList: TodoList = data.list;
-
-      setLists((prev) => [...prev, newList]);
-      setTodosByList((prev) => ({
-        ...prev,
-        [newList.id]: [],
-      }));
-
+      await addList(listName);
       setListName("");
     } catch (error) {
       alert(
@@ -197,159 +78,7 @@ export default function TodoBoard({ isAdmin, userName }: Props) {
     }
   }
 
-  // TODOを登録
-  async function handleAddTodo(
-    listId: number,
-    title: string,
-    dueDate: string | null,
-    showTime: boolean,
-    priority: Priority
-  ) {
-    const response = await fetch("/api/todos", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        title,
-        listId,
-        dueDate,
-        showTime,
-        priority,
-      }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.message ?? "TODO登録に失敗しました");
-    }
-
-    const newTodo: Todo = data.todo;
-
-    setTodosByList((prev) => ({
-      ...prev,
-      [listId]: sortTodos([
-        ...(prev[listId] ?? []),
-        newTodo,
-      ]),
-    }));
-  }
-
-  // TODOを編集・完了
-  async function handleUpdateTodo(
-  id: number,
-  updateData: {
-    title?: string;
-    completed?: boolean;
-    dueDate?: string | null;
-    priority?: Priority;
-    showTime?: boolean;
-  }
-  ) {
-    const response = await fetch(`/api/todos/${id}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(updateData),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.message ?? "TODO更新に失敗しました");
-    }
-
-    // 更新されたTODOを取得
-    const updatedTodo: Todo = data.todo;
-
-    if (updatedTodo.listId === null) return;
-
-    const priorityOrder = {
-      high: 1,
-      medium: 2,
-      low: 3,
-    };
-
-    setTodosByList((prev) => {
-      const currentTodos = prev[updatedTodo.listId!] ?? [];
-
-      // 更新したTODOを置き換える
-      const updatedTodos = currentTodos.map((todo) =>
-        todo.id === id ? updatedTodo : todo
-      );
-
-      // 並び替え
-      const sortedTodos = sortTodos(updatedTodos);
-
-      return {
-        ...prev,
-        [updatedTodo.listId!]: sortedTodos,
-      };
-    });
-  }
-
-  // TODOを削除
-  async function handleDeleteTodo(id: number) {
-    const response = await fetch(`/api/todos/${id}`, {
-      method: "DELETE",
-    });
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.message ?? "TODO削除に失敗しました");
-    }
-
-    const deletedTodo: Todo = data.todo;
-
-    if (deletedTodo.listId === null) return;
-
-    setTodosByList((prev) => ({
-      ...prev,
-      [deletedTodo.listId!]: (
-        prev[deletedTodo.listId!] ?? []
-      ).filter((todo) => todo.id !== id),
-    }));
-  }
-
-  // TODOリスト名を編集
-  async function handleUpdateList(id: number, name: string) {
-    const trimmedName = name.trim();
-
-    if (!trimmedName || trimmedName.length > 100) {
-      throw new Error("リスト名は1〜100文字で入力してください。");
-    }
-
-    const response = await fetch(`/api/todo-lists/${id}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        name: trimmedName,
-      }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.message ?? "リスト名の更新に失敗しました。");
-    }
-
-    // 画面上のリスト名を更新
-    setLists((prev) =>
-      prev.map((list) =>
-        list.id === id
-          ? { ...list, name: data.list.name }
-          : list
-      )
-    );
-  }
-
-
-  // TODOリストを削除
+ // TODOリストを削除
   async function handleDeleteList(id: number) {
     const targetList = lists.find((list) => list.id === id);
 
@@ -362,28 +91,7 @@ export default function TodoBoard({ isAdmin, userName }: Props) {
     if (!confirmed) return;
 
     try {
-      const response = await fetch(`/api/todo-lists/${id}`, {
-        method: "DELETE",
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message ?? "リスト削除に失敗しました");
-      }
-
-      // 画面上のリストを削除
-      setLists((prev) =>
-        prev.filter((list) => list.id !== id)
-      );
-
-      // リストに紐づくTODOも画面から削除
-      setTodosByList((prev) => {
-        const updated = { ...prev };
-        delete updated[id];
-        return updated;
-      });
-
+      await deleteList(id);
     } catch (error) {
       alert(
         error instanceof Error
@@ -399,64 +107,6 @@ export default function TodoBoard({ isAdmin, userName }: Props) {
         読み込み中...
       </div>
     );
-  }
-
-  // TODOリストの並び替え
-  async function handleReorderLists(
-    event: Parameters<
-      NonNullable<
-        React.ComponentProps<typeof DragDropProvider>["onDragEnd"]
-      >
-    >[0]
-  ) {
-    if (event.canceled) return;
-
-    const source = event.operation.source;
-
-    if (!isSortable(source)) return;
-
-    const { initialIndex, index } = source;
-
-    if (initialIndex === index) return;
-
-    const reorderedLists = [...lists];
-    const [movedList] = reorderedLists.splice(initialIndex, 1);
-
-    if (!movedList) return;
-
-    reorderedLists.splice(index, 0, movedList);
-
-    // 先に画面へ反映
-    setLists(reorderedLists);
-
-    try {
-      const response = await fetch("/api/todo-lists/reorder", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          listIds: reorderedLists.map((list) => list.id),
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message ?? "並び替えに失敗しました");
-      }
-
-      setLists(data.lists);
-    } catch (error) {
-      // 保存に失敗したら元の順番に戻す
-      setLists(lists);
-
-      alert(
-        error instanceof Error
-          ? error.message
-          : "並び替えに失敗しました"
-      );
-    }
   }
 
   return (
