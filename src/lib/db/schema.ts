@@ -6,7 +6,6 @@ import {
   integer,
   boolean,
   timestamp,
-  date,
   pgEnum,
 } from "drizzle-orm/pg-core";
 
@@ -46,7 +45,7 @@ export const todos = pgTable("todos", {
     .references(() => users.id, { onDelete: "cascade" }),
   listId: integer("list_id")
     .references(() => todoLists.id, { onDelete: "cascade" }),
-  title: varchar("title", { length: 255 }).notNull(),
+  title: varchar("title", { length: 100 }).notNull(),
   completed: boolean("completed").default(false).notNull(),//ToDoの状態(完了)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   dueDate: timestamp("due_date", { mode: "string" }),// 期限
