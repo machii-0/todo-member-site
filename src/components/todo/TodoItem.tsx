@@ -2,23 +2,17 @@
 "use client";
 
 import { useState } from "react";
-import type { Todo } from "@/types/todo";
-
-type Priority = "high" | "medium" | "low";
+import type {
+  Todo,
+  Priority,
+  UpdateTodoHandler,
+  DeleteTodoHandler,
+} from "@/types/todo";
 
 type Props = {
   todo: Todo;
-  onUpdate: (
-    id: number,
-    data: {
-      title?: string;
-      completed?: boolean;
-      dueDate?: string | null;
-      priority?: Priority;
-      showTime?: boolean;
-    }
-  ) => Promise<void>;
-  onDelete: (id: number) => Promise<void>;
+  onUpdate: UpdateTodoHandler;
+  onDelete: DeleteTodoHandler;
 };
 
 // DBから取得した日時を日本時間のdatetime-local形式に変換
@@ -62,8 +56,7 @@ const priorityColors: Record<Priority, string> = {
   low: "bg-green-100 text-green-700",
 };
 
-
-// ToDoに期限間近と期限切れの表示
+// TODOに期限間近と期限切れの表示
 type DueStatus = "overdue" | "soon" | "normal";
 
 function getDueStatus(
@@ -74,7 +67,6 @@ function getDueStatus(
   if (!dueDate || completed) return null;
 
   const now = new Date();
-
   const due = new Date(dueDate.replace(" ", "T"));
 
   // 時刻を表示しない場合は、その日の終わりを期限とする

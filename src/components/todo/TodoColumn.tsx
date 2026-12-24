@@ -3,39 +3,28 @@
 
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import type { Todo, TodoList } from "@/types/todo";
+import type {
+  Todo,
+  TodoList,
+  AddTodoHandler,
+  UpdateTodoHandler,
+  DeleteTodoHandler,
+  UpdateTodoListHandler,
+  DeleteTodoListHandler,
+} from "@/types/todo";
 import TodoForm from "./TodoForm";
 import TodoItem from "./TodoItem";
-
-type Priority = "high" | "medium" | "low";
 
 type Props = {
   list: TodoList;
   index: number;
   todos: Todo[];
 
-  onAddTodo: (
-    listId: number,
-    title: string,
-    dueDate: string | null,
-    showTime: boolean,
-    priority: Priority
-  ) => Promise<void>;
-
-  onUpdateTodo: (
-    id: number,
-    data: {
-      title?: string;
-      completed?: boolean;
-      dueDate?: string | null;
-      priority?: Priority;
-      showTime?: boolean;
-    }
-  ) => Promise<void>;
-
-  onDeleteTodo: (id: number) => Promise<void>;
-  onDeleteList: (id: number) => Promise<void>;
-  onUpdateList: (id: number, name: string) => Promise<void>;
+  onAddTodo: AddTodoHandler;
+  onUpdateTodo: UpdateTodoHandler;
+  onDeleteTodo: DeleteTodoHandler;
+  onDeleteList: DeleteTodoListHandler;
+  onUpdateList: UpdateTodoListHandler;
 };
 
 export default function TodoColumn({
@@ -173,13 +162,9 @@ export default function TodoColumn({
                 )}
               </div>
             ) : (
-              <>
-                <h2 className="min-w-0 break-words text-lg font-bold text-gray-800">
-                  {list.name}
-                </h2>
-
-
-              </>
+              <h2 className="min-w-0 break-words text-lg font-bold text-gray-800">
+                {list.name}
+              </h2>
             )}
           </div>
 
@@ -208,15 +193,7 @@ export default function TodoColumn({
       </div>
 
       <TodoForm
-        onAdd={(title, dueDate, showTime, priority) =>
-          onAddTodo(
-            list.id,
-            title,
-            dueDate,
-            showTime,
-            priority
-          )
-        }
+        onAdd={(data) => onAddTodo(list.id, data)}
       />
 
       <div className="mt-4 flex flex-col gap-3">

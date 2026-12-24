@@ -2,10 +2,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Todo, TodoList } from "@/types/todo";
+import type {
+  Todo,
+  TodoList,
+  TodoCreateData,
+  TodoUpdateData,
+  AddTodoHandler,
+  UpdateTodoHandler,
+  DeleteTodoHandler,
+  AddTodoListHandler,
+  UpdateTodoListHandler,
+  DeleteTodoListHandler,
+  ReorderTodoListsHandler,
+} from "@/types/todo";
 import { sortTodos } from "@/lib/todo/sortTodos";
-
-type Priority = "high" | "medium" | "low";
 
 export function useTodoBoard() {
   // TODOリスト
@@ -20,7 +30,7 @@ export function useTodoBoard() {
   const [loading, setLoading] = useState(true);
 
   // TODOリストと各リストのTODOを取得
-const loadData = useCallback(async () => {
+  const loadData = useCallback(async () => {
     try {
       const listResponse = await fetch("/api/todo-lists");
       const listData = await listResponse.json();
@@ -76,24 +86,18 @@ const loadData = useCallback(async () => {
   }, [loadData]);
 
   // TODOを登録
-  async function handleAddTodo(
+  const handleAddTodo: AddTodoHandler = async (
     listId: number,
-    title: string,
-    dueDate: string | null,
-    showTime: boolean,
-    priority: Priority
-  ) {
+    todoData: TodoCreateData
+  ) => {
     const response = await fetch("/api/todos", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        title,
+        ...todoData,
         listId,
-        dueDate,
-        showTime,
-        priority,
       }),
     });
 
@@ -114,19 +118,13 @@ const loadData = useCallback(async () => {
         newTodo,
       ]),
     }));
-  }
+  };
 
   // TODOを編集・完了
-  async function handleUpdateTodo(
+  const handleUpdateTodo: UpdateTodoHandler = async (
     id: number,
-    updateData: {
-      title?: string;
-      completed?: boolean;
-      dueDate?: string | null;
-      priority?: Priority;
-      showTime?: boolean;
-    }
-  ) {
+    updateData: TodoUpdateData
+  ) => {
     const response = await fetch(`/api/todos/${id}`, {
       method: "PATCH",
       headers: {
@@ -145,11 +143,12 @@ const loadData = useCallback(async () => {
 
     const updatedTodo: Todo = data.todo;
 
-    if (updatedTodo.listId === null) return;
+    const listId = updatedTodo.listId;
+
+    if (listId === null) return;
 
     setTodosByList((prev) => {
-      const currentTodos =
-        prev[updatedTodo.listId!] ?? [];
+      const currentTodos = prev[listId] ?? [];
 
       const updatedTodos = currentTodos.map((todo) =>
         todo.id === id ? updatedTodo : todo
@@ -157,13 +156,15 @@ const loadData = useCallback(async () => {
 
       return {
         ...prev,
-        [updatedTodo.listId!]: sortTodos(updatedTodos),
+        [listId]: sortTodos(updatedTodos),
       };
     });
-  }
+  };
 
   // TODOを削除
-  async function handleDeleteTodo(id: number) {
+  const handleDeleteTodo: DeleteTodoHandler = async (
+    id: number
+  ) => {
     const response = await fetch(`/api/todos/${id}`, {
       method: "DELETE",
     });
@@ -178,18 +179,22 @@ const loadData = useCallback(async () => {
 
     const deletedTodo: Todo = data.todo;
 
-    if (deletedTodo.listId === null) return;
+    const listId = deletedTodo.listId;
+
+    if (listId === null) return;
 
     setTodosByList((prev) => ({
       ...prev,
-      [deletedTodo.listId!]: (
-        prev[deletedTodo.listId!] ?? []
-      ).filter((todo) => todo.id !== id),
+      [listId]: (prev[listId] ?? []).filter(
+        (todo) => todo.id !== id
+      ),
     }));
-  }
+  };
 
-    // TODOリストを作成
-  async function handleAddList(name: string) {
+  // TODOリストを作成
+  const handleAddList: AddTodoListHandler = async (
+    name: string
+  ) => {
     const trimmedName = name.trim();
 
     if (!trimmedName || trimmedName.length > 100) {
@@ -218,10 +223,13 @@ const loadData = useCallback(async () => {
       ...prev,
       [newList.id]: [],
     }));
-  }
+  };
 
   // TODOリスト名を編集
-  async function handleUpdateList(id: number, name: string) {
+  const handleUpdateList: UpdateTodoListHandler = async (
+    id: number,
+    name: string
+  ) => {
     const trimmedName = name.trim();
 
     if (!trimmedName || trimmedName.length > 100) {
@@ -251,10 +259,12 @@ const loadData = useCallback(async () => {
           : list
       )
     );
-  }
+  };
 
   // TODOリストを削除
-  async function handleDeleteList(id: number) {
+  const handleDeleteList: DeleteTodoListHandler = async (
+    id: number
+  ) => {
     const response = await fetch(`/api/todo-lists/${id}`, {
       method: "DELETE",
     });
@@ -274,40 +284,33 @@ const loadData = useCallback(async () => {
       delete updated[id];
       return updated;
     });
-  }
+  };
 
-    // TODOリストの並び替え
-  async function handleReorderLists(orderedIds: number[]) {
+  // TODOリストの並び替え
+  const handleReorderLists: ReorderTodoListsHandler = async (
+    listIds: number[]
+  ) => {
     const response = await fetch("/api/todo-lists/reorder", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        orderedIds,
+        listIds,
       }),
     });
 
     const data = await response.json();
 
     if (!response.ok || !data.success) {
-      throw new Error(data.message ?? "リストの並び替えに失敗しました");
+      throw new Error(
+        data.message ?? "リストの並び替えに失敗しました"
+      );
     }
 
-    setLists((prev) => {
-      const listMap = new Map(prev.map((list) => [list.id, list]));
-
-      return orderedIds
-        .map((id, index) => {
-          const list = listMap.get(id);
-
-          return list
-            ? { ...list, sortOrder: index }
-            : undefined;
-        })
-        .filter((list): list is TodoList => list !== undefined);
-    });
-  }
+    // APIから返された並び替え後のリストで更新
+    setLists(data.lists as TodoList[]);
+  };
 
   return {
     lists,
